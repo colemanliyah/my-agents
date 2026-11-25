@@ -1,10 +1,10 @@
 # carbon-agent
 
-An always-on agent that keeps checking the weather, air quality and sun through an MCP server and prints what it finds. It stops when it runs out of its energy budget, which is set to the energy it takes to light an average 10 W lightbulb for 5 minutes (0.833 Wh). The energy is measured with [CodeCarbon](https://codecarbon.io).
+An always-on agent that keeps checking the weather, air quality and sun through an MCP server and shows what it finds as a feed in a p5.js sketch. It stops when it has used its energy budget: the energy it takes to run an appliance for 5 minutes. You pick the appliance in the sketch: a 10 W LED lightbulb (0.83 Wh), a 20 W phone charger (1.67 Wh) or a 1500 W electric stove burner (125 Wh). The energy is measured with [CodeCarbon](https://codecarbon.io).
 
 - `server.js`: MCP server with 3 tools that use free APIs with no keys (Open-Meteo weather, Open-Meteo air quality, sunrise-sunset.org). Port 3003.
-- `agent.js`: the agent loop, running nonstop. It stops when `energyLimit` (Wh) is reached.
-- `meter.py`: CodeCarbon is Python, so this script measures the whole computer (including Ollama), measures 20 s of idle power first, runs `node agent.js`, and writes the agent's energy (total minus idle) to `workspace/energy.json` for the agent to read.
+- `agent.js`: the agent loop, running nonstop. It stops when `energyLimit` (Wh) is reached and freezes the energy number there. It also serves `public/` on port 3004 and answers the sketch (`/state`, `/restart`).
+- `public/index.html` and `public/sketch.js`: a p5.js sketch, like `6-drawing`. It shows the feed of everything the agent finds, the energy used filling up toward the budget, and buttons to pick a budget or restart from 0 Wh.
 
 ## Setup
 
@@ -26,35 +26,22 @@ Terminal 2 (this also starts the agent):
 .venv/bin/python meter.py
 ```
 
+Then open http://localhost:3004.
+
 CodeCarbon's full measurements go in `workspace/emissions.csv`.
 
 ## How the energy is measured
 
-CodeCarbon measures the whole computer (`tracking_mode="machine"`), not only the agent. That includes Ollama running the model (inference), the agent, the MCP server and anything else that's running. To isolate the agent, `meter.py` measures 20 seconds of idle power before the agent starts, then subtracts it:
+CodeCarbon measures the whole computer, not only the agent. So `meter.py` first measures 20 seconds of idle power and subtracts it: **agent Wh = total Wh − idle W × time**. If nothing else is running, what's left is mostly model inference.
 
-```
-agent Wh = (total Wh since the agent started) - (idle W × hours since the agent started)
-```
+This example was run in **WSL2 (Linux inside Windows)** on a laptop with an NVIDIA GPU, so the result is part measurement, part estimate:
 
-If nothing else is running on the computer, that's mostly the cost of model inference.
+- **GPU: measured** by NVIDIA's power sensor. Most of the inference energy is here.
+- **CPU: estimated.** WSL can't reach the CPU's power sensor, so CodeCarbon uses the processor's rated power × how busy it is.
+- **RAM: estimated** as a fixed amount, which the idle subtraction cancels out.
+- **Not counted:** the screen, fans, Wi-Fi, charging losses and the API servers.
 
-### Measured vs. estimated
-
-This example was developed and run in **WSL2 (Linux inside Windows)** on a laptop with an NVIDIA GPU. That setup affects what CodeCarbon can actually measure:
-
-- **GPU: measured.** NVIDIA's power sensor works inside WSL, so the GPU reading is real. With the model running on the GPU, this is most of the agent's energy.
-- **CPU: estimated.** WSL can't reach the CPU's power sensor, so CodeCarbon estimates CPU power from the processor's rated power × how busy it is. On native Linux, CodeCarbon could read the CPU's sensor instead.
-- **RAM: estimated** as a fixed amount based on how much RAM is installed. It never changes, so the idle subtraction cancels it out.
-- **Not counted:** the screen, fans, Wi-Fi, storage, battery and charging losses, and the energy used by the API servers on the internet.
-
-So in this example, the agent's energy is part measurement (GPU) and part estimate (CPU). It's a reasonable picture of the inference cost, not an exact meter reading.
-
-### Other limits
-
-- **Not instant.** CodeCarbon takes a reading every 5 seconds and `meter.py` updates `energy.json` every 5 seconds, so the agent sees a number that can be up to about 10 seconds old. The agent also only checks between steps, so it can go a little over its budget.
-- **Idle isn't constant.** While the agent runs, Ollama keeps the model loaded in memory, so the real baseline is a bit higher than the idle reading taken before.
-- **No CO2.** CodeCarbon also reports CO2, but that isn't measured: it multiplies energy by an average for the electricity grid in a region it guesses from your IP address. This project uses energy (Wh) only.
-- **For a fully measured number**, plug the computer into a wall power meter (a plug-in watt meter or a smart plug that reports power). That captures everything the computer draws.
+Readings update every ~5–10 seconds, so the agent can go slightly over its budget. CodeCarbon's CO2 numbers aren't used, because they're estimated from an average for the electricity grid in a region it guesses from your IP address. For a fully measured number, use a plug-in wall power meter.
 
 ## W vs Wh
 
@@ -66,4 +53,4 @@ Wh = W × hours
 hours = Wh ÷ W
 ```
 
-Example: a 10 W LED bulb on for 1 hour uses 10 Wh. On for 5 minutes (5/60 of an hour), it uses 10 × 5/60 = 0.833 Wh. That's this agent's budget (`energyLimit` in `agent.js`).
+Example: a 10 W LED bulb on for 1 hour uses 10 Wh. On for 5 minutes (5/60 of an hour), it uses 10 × 5/60 = 0.83 Wh. A 1500 W stove burner on for the same 5 minutes uses 1500 × 5/60 = 125 Wh, 150 times more.

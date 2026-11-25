@@ -27,7 +27,8 @@ function createServer() {
         `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}` +
           '&current=temperature_2m,precipitation,cloud_cover,wind_speed_10m,is_day&temperature_unit=fahrenheit&timezone=auto',
       );
-      const text = JSON.stringify(data.current);
+      // If the API fails (it sometimes says it's overloaded), pass on its error
+      const text = JSON.stringify(data.current || { error: data.reason });
       console.log('look_outside ->', text);
       return { content: [{ type: 'text', text: text }] };
     },
@@ -42,7 +43,8 @@ function createServer() {
         `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${latitude}&longitude=${longitude}` +
           '&current=us_aqi,pm2_5,ozone&timezone=auto',
       );
-      const text = JSON.stringify(data.current);
+      // If the API fails (it sometimes says it's overloaded), pass on its error
+      const text = JSON.stringify(data.current || { error: data.reason });
       console.log('smell_the_air ->', text);
       return { content: [{ type: 'text', text: text }] };
     },
@@ -56,7 +58,8 @@ function createServer() {
       const data = await getJSON(
         `https://api.sunrise-sunset.org/json?lat=${latitude}&lng=${longitude}&formatted=0&tzid=America/New_York`,
       );
-      const text = JSON.stringify({ sunrise: data.results.sunrise, sunset: data.results.sunset, now: new Date() });
+      if (!data.results) return { content: [{ type: 'text', text: JSON.stringify({ error: data.status }) }] };
+      const text = JSON.stringify({ sunrise: data.results.sunrise, sunset: data.results.sunset, now: new Date().toLocaleString('en-US', { timeZone: 'America/New_York' }) });
       console.log('watch_the_sun ->', text);
       return { content: [{ type: 'text', text: text }] };
     },

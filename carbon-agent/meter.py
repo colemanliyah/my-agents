@@ -74,3 +74,4 @@ try:
 finally:
     print(f'Agent total: {agent_wh():.3f} Wh (on top of {idle_watts:.1f} W idle)')
     tracker.stop()
+    os.remove(energy_file)  # so an old reading is never used by the next run
