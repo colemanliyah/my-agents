@@ -38,18 +38,30 @@ agent Wh = (total Wh since the agent started) - (idle W × hours since the agent
 
 If nothing else is running on the computer, that's mostly the cost of model inference.
 
-**Each part, on this laptop (Ryzen 7 8845HS + RTX 4070 Laptop, Windows/WSL2):**
+<!-- **Each part (on a Windows laptop with an NVIDIA GPU, running in WSL2):**
 - **GPU: measured.** It's read from the NVIDIA power sensor (NVML). This is where most of the inference energy is.
 - **CPU: estimated.** In WSL, CodeCarbon can't read the CPU's power sensor (RAPL), so it estimates power from the CPU model's rated power (TDP) × how busy the CPU is.
-- **RAM: estimated.** It's a fixed number based on how much RAM is installed (10 W here). It doesn't change, so the idle subtraction removes it.
+- **RAM: estimated.** It's a fixed number based on how much RAM is installed. It doesn't change, so the idle subtraction removes it.
 - **Not counted at all:** the screen, fans, Wi-Fi, storage, battery charging losses, and the power drawn by the API servers on the internet.
 
 **Not fully live.** CodeCarbon takes a measurement every 5 seconds and `meter.py` updates `energy.json` every 5 seconds, so the number the agent sees can lag by up to ~10 seconds. The agent also only checks between steps, so it can go a little over its limit.
 
 **Idle isn't perfectly constant.** While the agent runs, Ollama keeps the model loaded on the GPU, so the computer's baseline is slightly higher than the idle measurement taken before.
 
-**CO2.** CodeCarbon finds your location from your IP address and uses that region's electricity mix. Here it says Québec, which is mostly hydro, so the CO2 numbers are very low. Wh is the more reliable number.
+**CO2.** CodeCarbon finds your location from your IP address and uses that region's electricity mix, so the CO2 number is an estimate on top of an estimate. Wh is the more reliable number.
 
-**For a fully measured number:** plug the laptop into a wall power meter (a plug-in watt meter or a smart plug that reports power). Or run on native Linux, where CodeCarbon can read the CPU's power sensor.
+**For a fully measured number:** plug the laptop into a wall power meter (a plug-in watt meter or a smart plug that reports power). Or run on native Linux, where CodeCarbon can read the CPU's power sensor. -->
 
-**Wh vs W.** W (watts) is a rate: how fast energy is being used right now. Wh (watt-hours) is an amount: watts × hours. A 10 W LED bulb on for 1 hour uses 10 Wh, so 2 Wh is about 12 minutes of that bulb.
+## W vs Wh
+
+- **W (watts)** is a rate: how fast energy is being used right now, like speed.
+- **Wh (watt-hours)** is an amount: how much energy was used in total, like distance.
+
+```
+Wh = W × hours
+hours = Wh ÷ W
+```
+
+Example: a 10 W LED bulb on for 1 hour uses 10 Wh. With 2 Wh, that bulb could stay on for 2 ÷ 10 = 0.2 hours = 12 minutes. A 60 W incandescent bulb would last 2 ÷ 60 = 0.033 hours = 2 minutes.
+
+The agent's `energyLimit` is in Wh: a total budget, not a speed.
