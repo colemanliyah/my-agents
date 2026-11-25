@@ -2,6 +2,8 @@
 
 An always-on agent that keeps checking the weather, air quality and sun through an MCP server and shows what it finds as a feed in a p5.js sketch. It stops when it has used its energy budget: the energy it takes to run an appliance for 5 minutes. You pick the appliance in the sketch: a 10 W LED lightbulb (0.83 Wh), a 20 W phone charger (1.67 Wh) or a 1500 W electric stove burner (125 Wh). The energy is measured with [CodeCarbon](https://codecarbon.io).
 
+![The sketch running: the feed grows and the energy fills up toward the budget](demo.gif)
+
 The model is **qwen3 (8B)**, running locally with [Ollama](https://ollama.com). To use a different one, change `model` in `agent.js`. A bigger model uses more energy for each reading, so it runs out of budget sooner.
 
 - `server.js`: MCP server with 3 tools that use free APIs with no keys (Open-Meteo weather, Open-Meteo air quality, sunrise-sunset.org). Port 3003.
