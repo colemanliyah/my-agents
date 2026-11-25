@@ -12,8 +12,9 @@ import * as fs from 'fs';
 const ollama = new Ollama({ host: process.env.OLLAMA_HOST || 'http://localhost:11434' });
 
 const model = 'qwen3';
-// The energy budget in watt-hours. When the agent has used this much, it stops.
-const energyLimit = 2;
+// The energy budget in watt-hours: enough to keep a 10 W lightbulb on for 5 minutes.
+// 10 W × 5/60 hour = 0.833 Wh. When the agent has used this much, it stops.
+const energyLimit = (10 * 5) / 60;
 const energyFile = 'workspace/energy.json';
 
 const systemPrompt = `You are a small sensing device. You are always on.
@@ -44,7 +45,7 @@ async function sense() {
   const left = energyLimit - energyUsed();
   const messages = [
     { role: 'system', content: systemPrompt },
-    { role: 'user', content: `You have ${left.toFixed(3)} Wh of energy left (out of ${energyLimit} Wh). Take a reading.` },
+    { role: 'user', content: `You have ${left.toFixed(3)} Wh of energy left (out of ${energyLimit.toFixed(3)} Wh). Take a reading.` },
   ];
 
   for (let step = 0; step < 5; step++) {
@@ -71,7 +72,7 @@ async function sense() {
 // Always on: keep sensing until the energy runs out
 while (energyUsed() < energyLimit) {
   await sense();
-  console.log(`(${energyUsed().toFixed(3)} of ${energyLimit} Wh used)`);
+  console.log(`(${energyUsed().toFixed(3)} of ${energyLimit.toFixed(3)} Wh used)`);
 }
 
 console.log(`🪫 Out of energy: ${energyUsed().toFixed(3)} Wh used. Shutting down.`);
