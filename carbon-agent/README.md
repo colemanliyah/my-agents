@@ -4,7 +4,7 @@ An always-on agent that keeps checking the weather, air quality and sun through 
 
 - `server.js`: MCP server with 3 tools that use free APIs with no keys (Open-Meteo weather, Open-Meteo air quality, sunrise-sunset.org). Port 3003.
 - `agent.js`: the agent loop, running nonstop. It stops when `energyLimit` (Wh) is reached and freezes the energy number there. It also serves `public/` on port 3004 and answers the sketch (`/state`, `/restart`).
-- `public/index.html` and `public/sketch.js`: a p5.js sketch, like `6-drawing`. It shows the feed of everything the agent finds, the energy used filling up toward the budget, and buttons to pick a budget or restart from 0 Wh.
+- `public/index.html` and `public/sketch.js`: a p5.js sketch. It shows the feed of everything the agent finds, the energy used filling up toward the budget, and buttons to pick a budget or restart from 0 Wh.
 
 ## Setup
 

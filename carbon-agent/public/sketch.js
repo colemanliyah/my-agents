@@ -54,22 +54,31 @@ function currentBudget() {
   return budgets.find((budget) => abs(budget.wh - state.limit) < 0.001) || budgets[0];
 }
 
-// Turn each tool's data into one line of the feed
-function feedLine(item) {
+// Turn each tool's data into a feed post: an icon, a title and the text
+function post(item) {
   const d = item.data;
-  if (d && d.error) return `⚠️  ${item.tool}: ${d.error}`;
+  if (d && d.error) return { icon: '⚠️', title: item.tool, body: d.error };
   const time = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
   if (item.tool === 'look_outside') {
-    return `☁️  Weather: ${d.temperature_2m}°F, ${d.cloud_cover}% cloud cover, wind ${d.wind_speed_10m} km/h, ${d.precipitation} mm of rain`;
+    return { icon: '☁️', title: 'Weather', body: `${d.temperature_2m}°F, ${d.cloud_cover}% cloud cover, wind ${d.wind_speed_10m} km/h, ${d.precipitation} mm of rain` };
   }
   if (item.tool === 'smell_the_air') {
-    return `🌫️  Air quality: US AQI ${d.us_aqi}, PM2.5 ${d.pm2_5} µg/m³, ozone ${d.ozone} µg/m³`;
+    return { icon: '🌫️', title: 'Air quality', body: `US AQI ${d.us_aqi}, PM2.5 ${d.pm2_5} µg/m³, ozone ${d.ozone} µg/m³` };
   }
   if (item.tool === 'watch_the_sun') {
-    return `☀️  Sun: sunrise ${time(d.sunrise)}, sunset ${time(d.sunset)}`;
+    return { icon: '☀️', title: 'Sun', body: `Sunrise ${time(d.sunrise)}, sunset ${time(d.sunset)}` };
   }
-  return `📡  ${item.text}`;
+  return { icon: '📡', title: 'Agent', body: item.text };
 }
+
+// Each post is a card. Reports from the agent are longer, so their cards are taller.
+function cardHeight(item) {
+  return item.tool === 'report' ? 84 : 58;
+}
+
+// When new posts arrive, the feed slides down to make room
+let slide = 0;
+let lastId = -1;
 
 function draw() {
   // Bright while it's on, dark once it has stopped
@@ -78,35 +87,48 @@ function draw() {
   const ink = on ? 20 : 120;
   noStroke();
 
-  // Status: a pulsing dot while it's on
-  if (!connected) {
-    fill(200, 50, 40);
-    textSize(16);
-    text('Not connected: is meter.py running?', 24, 40);
-  } else if (on) {
-    fill(232, 163, 23, 130 + 125 * sin(frameCount * 0.1));
-    circle(32, 34, 14);
+  // The feed: newest post on top, sliding in from above
+  const newest = state.feed.slice().reverse();
+  // (no sliding for the posts already there when the page opens)
+  if (lastId >= 0) {
+    for (let item of newest) {
+      if (item.id > lastId) slide += cardHeight(item) + 10;
+    }
+  }
+  if (newest.length) lastId = newest[0].id;
+  slide = lerp(slide, 0, 0.12);
+
+  let y = 64 - slide;
+  for (let item of newest) {
+    const h = cardHeight(item);
+    if (y + h > 400) break;
+    const p = post(item);
+    // The card
+    fill(on ? 255 : 40);
+    stroke(on ? 225 : 55);
+    rect(24, y, width - 48, h, 12);
+    noStroke();
+    // Icon, title, time and text
+    textSize(20);
+    text(p.icon, 38, y + 30);
     fill(ink);
-    textSize(16);
-    text('ALWAYS ON', 48, 40);
-  } else {
-    fill(200, 60, 50);
-    rect(25, 27, 14, 14);
-    textSize(16);
-    text('STOPPED', 48, 40);
+    textSize(13);
+    textStyle(BOLD);
+    text(p.title, 72, y + 22);
+    textStyle(NORMAL);
+    fill(on ? 140 : 100);
+    textAlign(RIGHT);
+    text(item.time, width - 38, y + 22);
+    textAlign(LEFT);
+    fill(ink);
+    text(p.body, 72, y + 28, width - 120, h - 32);
+    y += h + 10;
   }
 
-  // The feed: newest at the top, older lines fade away
-  textSize(13);
-  let y = 70;
-  const newest = state.feed.slice().reverse();
-  for (let i = 0; i < newest.length && y < 380; i++) {
-    const item = newest[i];
-    fill(ink, map(i, 0, 12, 255, 40, true));
-    text(item.time, 24, y, 90);
-    text(feedLine(item), 110, y, width - 134, 40);
-    y += item.tool === 'report' ? 48 : 30;
-  }
+  // Cover posts sliding in behind the status line
+  fill(on ? 248 : 25);
+  rect(0, 0, width, 58);
+  drawStatus(on, ink);
 
   // The energy used, the meter and the budget
   const budget = currentBudget();
@@ -127,5 +149,25 @@ function draw() {
   if (!on) {
     fill(230, 90, 80);
     text('Out of energy: the agent has stopped', 24, 525);
+  }
+}
+
+// Status: a pulsing dot while it's on
+function drawStatus(on, ink) {
+  if (!connected) {
+    fill(200, 50, 40);
+    textSize(16);
+    text('Not connected: is meter.py running?', 24, 40);
+  } else if (on) {
+    fill(232, 163, 23, 130 + 125 * sin(frameCount * 0.1));
+    circle(32, 34, 14);
+    fill(ink);
+    textSize(16);
+    text('ALWAYS ON', 48, 40);
+  } else {
+    fill(200, 60, 50);
+    rect(25, 27, 14, 14);
+    textSize(16);
+    text('STOPPED', 48, 40);
   }
 }
