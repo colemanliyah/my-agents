@@ -145,8 +145,14 @@ app.post('/restart', (req, res) => {
   energyLimit = req.body.wh;
   startWh += energyUsed();
   stopped = '';
+  console.log(`🔄 Restart from 0 Wh with a budget of ${energyLimit.toFixed(3)} Wh`);
   res.end();
 });
+
+// Every 5 seconds, print the energy used since the last restart
+setInterval(() => {
+  if (!stopped) console.log(`⚡ ${energyUsed().toFixed(3)} of ${energyLimit.toFixed(3)} Wh used`);
+}, 5000);
 app.listen(3004, () => console.log('Watch it at http://localhost:3004'));
 
 // Always on: one update after another.

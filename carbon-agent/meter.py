@@ -69,9 +69,8 @@ try:
         wh = agent_wh()
         with open(energy_file, 'w') as f:
             json.dump({'wh': wh}, f)
-        print(f'⚡ agent: {wh:.3f} Wh')
         time.sleep(5)
 finally:
-    print(f'Agent total: {agent_wh():.3f} Wh (on top of {idle_watts:.1f} W idle)')
+    print(f'Total for the whole run (all restarts): {agent_wh():.3f} Wh (on top of {idle_watts:.1f} W idle)')
     tracker.stop()
     os.remove(energy_file)  # so an old reading is never used by the next run
