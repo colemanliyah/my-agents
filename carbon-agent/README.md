@@ -1,13 +1,13 @@
 # carbon-agent
 
-An always-on agent that keeps checking the weather, air quality and sun through an MCP server and shows what it finds as a feed in a p5.js sketch. It stops when it has used its energy budget: the energy it takes to run an appliance for 5 minutes. You pick the appliance in the sketch: a 10 W LED lightbulb (0.83 Wh), a 20 W phone charger (1.67 Wh) or a 1500 W electric stove burner (125 Wh). The energy is measured with [CodeCarbon](https://codecarbon.io).
+An always-on agent that keeps giving short updates about the weather, air quality and sun where you are, shown as a feed in a p5.js sketch. It watches its own energy with a tool and decides for itself when to power off. If it doesn't decide in time, it's cut off when it has used its energy budget: the energy it takes to run an appliance for 5 minutes. You pick the appliance in the sketch: a 10 W LED lightbulb (0.83 Wh), a 20 W phone charger (1.67 Wh) or a 1500 W electric stove burner (125 Wh). The energy is measured with [CodeCarbon](https://codecarbon.io).
 
 ![The sketch running: the feed grows and the energy fills up toward the budget](demo.gif)
 
-The model is **qwen3 (8B)**, running locally with [Ollama](https://ollama.com). To use a different one, change `model` in `agent.js`. A bigger model uses more energy for each reading, so it runs out of budget sooner.
+The model is **qwen3 (8B)**, running locally with [Ollama](https://ollama.com). 
 
-- `server.js`: MCP server with 3 tools that use free APIs with no keys (Open-Meteo weather, Open-Meteo air quality, sunrise-sunset.org). Port 3003.
-- `agent.js`: the agent loop, running nonstop. It stops when `energyLimit` (Wh) is reached and freezes the energy number there. It also serves `public/` on port 3004 and answers the sketch (`/state`, `/restart`).
+- `server.js`: MCP server with 3 sensor tools that use free APIs with no keys (Open-Meteo weather, Open-Meteo air quality, sunrise-sunset.org). It finds your location from your internet connection with ip-api.com, which is a guess (on a VPN it finds the VPN's location). Port 3003.
+- `agent.js`: the agent loop, running nonstop. The agent has two tools of its own: `check_energy` (energy used, energy left, average cost of an update, about how many updates are left) and `power_off`. Each update, it checks its energy, then either uses its sensors and writes an update or powers itself off. If it reaches `energyLimit` (Wh) first, it's cut off. It also serves `public/` on port 3004 and answers the sketch (`/state`, `/restart`).
 - `public/index.html` and `public/sketch.js`: a p5.js sketch. It shows the feed of everything the agent finds, the energy used filling up toward the budget, and buttons to pick a budget or restart from 0 Wh.
 
 ## Setup

@@ -12,7 +12,7 @@ const budgets = [
 for (let budget of budgets) budget.wh = (budget.watts * minutes) / 60;
 
 // What the agent last told us
-let state = { wh: 0, limit: budgets[0].wh, stopped: false, feed: [] };
+let state = { wh: 0, limit: budgets[0].wh, stopped: '', feed: [] };
 let connected = false;
 
 function setup() {
@@ -54,26 +54,16 @@ function currentBudget() {
   return budgets.find((budget) => abs(budget.wh - state.limit) < 0.001) || budgets[0];
 }
 
-// Turn each tool's data into a feed post: an icon, a title and the text
+// Each thing the agent did becomes a feed post: an icon, a title and the text
 function post(item) {
-  const d = item.data;
-  if (d && d.error) return { icon: '⚠️', title: item.tool, body: d.error };
-  const time = (t) => new Date(t).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
-  if (item.tool === 'look_outside') {
-    return { icon: '☁️', title: 'Weather', body: `${d.temperature_2m}°F, ${d.cloud_cover}% cloud cover, wind ${d.wind_speed_10m} km/h, ${d.precipitation} mm of rain` };
-  }
-  if (item.tool === 'smell_the_air') {
-    return { icon: '🌫️', title: 'Air quality', body: `US AQI ${d.us_aqi}, PM2.5 ${d.pm2_5} µg/m³, ozone ${d.ozone} µg/m³` };
-  }
-  if (item.tool === 'watch_the_sun') {
-    return { icon: '☀️', title: 'Sun', body: `Sunrise ${time(d.sunrise)}, sunset ${time(d.sunset)}` };
-  }
-  return { icon: '📡', title: 'Agent', body: item.text };
+  if (item.type === 'energy') return { icon: '🔋', title: 'Checked its energy', body: item.text };
+  if (item.type === 'power_off') return { icon: '⏻', title: 'Powered itself off', body: item.text };
+  return { icon: '📡', title: 'Update', body: item.text };
 }
 
-// Each post is a card. Reports from the agent are longer, so their cards are taller.
+// Each post is a card. Updates and goodbyes are longer, so their cards are taller.
 function cardHeight(item) {
-  return item.tool === 'report' ? 84 : 58;
+  return item.type === 'update' || item.type === 'power_off' ? 84 : 58;
 }
 
 // When new posts arrive, the feed slides down to make room
@@ -148,7 +138,8 @@ function draw() {
   text(`of ${state.limit.toFixed(2)} Wh: the ${budget.name.toLowerCase()} running for ${minutesOn.toFixed(2)} of ${minutes} minutes`, 24, 500);
   if (!on) {
     fill(230, 90, 80);
-    text('Out of energy: the agent has stopped', 24, 525);
+    const why = state.stopped === 'agent' ? 'The agent saw its energy running low and powered itself off' : 'The battery ran out: the agent was cut off';
+    text(why, 24, 525);
   }
 }
 
