@@ -1,0 +1,12 @@
+body {
+  font-family: monospace;
+}
+
+progress {
+  width: 300px;
+}
+
+button {
+  font-family: monospace;
+  margin-right: 8px;
+}

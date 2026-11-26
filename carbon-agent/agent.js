@@ -109,7 +109,6 @@ async function update() {
   ];
 
   for (let step = 0; step < 5; step++) {
-    // think: false skips the model's hidden reasoning, which used most of the energy
     const response = await ollama.chat({ model: model, messages: messages, tools: tools});
     messages.push(response.message);
     if (!response.message.tool_calls) {

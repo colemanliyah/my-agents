@@ -1,164 +1,63 @@
-// A p5.js sketch: the agent's feed keeps growing while it's on, and the energy it used fills up below.
-// The agent itself runs in agent.js. Every second, this sketch asks it for the latest feed and energy.
-// Run node server.js, then .venv/bin/python meter.py, then open http://localhost:3004
+// The web page for the carbon agent.
+// Once a second it asks the agent for its state (the energy used and what it has done) and shows it.
 
 // The budgets: each appliance running for 5 minutes. Wh = W × hours
-const minutes = 5;
 const budgets = [
   { name: 'LED lightbulb', watts: 10 },
   { name: 'Phone charging', watts: 20 },
   { name: 'Electric stove burner', watts: 1500 },
 ];
-for (let budget of budgets) budget.wh = (budget.watts * minutes) / 60;
 
-// What the agent last told us
-let state = { wh: 0, limit: budgets[0].wh, stopped: '', feed: [] };
-let connected = false;
+const icons = { update: '📡', energy: '🔋', power_off: '⏻' };
+
+let statusDiv;
+let energyDiv;
+let feedDiv;
 
 function setup() {
-  createCanvas(640, 560);
+  noCanvas();
+  statusDiv = createDiv();
+  energyDiv = createDiv();
 
-  // A heading, then a button for each budget, and a restart button
-  createElement('h3', 'Energy Budget');
+  // A button for each budget: pressing one starts the agent over from 0 Wh
+  createP('Energy budget: 5 Minutes of...');
   for (let budget of budgets) {
-    budget.button = createButton(`${budget.name}<br>${budget.watts} W × ${minutes} min = ${budget.wh.toFixed(2)} Wh`);
-    budget.button.mousePressed(() => restart(budget));
+    const wh = (budget.watts * 5) / 60;
+    const button = createButton(budget.name + ' (' + wh.toFixed(2) + ' Wh)');
+    button.mousePressed(() => restart(wh));
   }
-  createButton('Restart').mousePressed(() => restart(currentBudget()));
 
-  setInterval(askAgent, 1000);
+  feedDiv = createDiv();
+  setInterval(getState, 1000);
 }
 
-// Ask the agent for its feed and energy
-async function askAgent() {
-  try {
-    const response = await fetch('/state');
-    state = await response.json();
-    connected = true;
-  } catch (error) {
-    connected = false;
+async function getState() {
+  const response = await fetch('/state');
+  const state = await response.json();
+
+  // On, or stopped (and why)
+  if (state.stopped === 'agent') statusDiv.html('<h2>⏻ The agent powered itself off</h2>');
+  else if (state.stopped === 'battery') statusDiv.html('<h2>🪫 The battery ran out</h2>');
+  else statusDiv.html('<h2>● Notification Feed </h2>');
+
+  // The energy used so far
+  energyDiv.html(
+    '<p>' + state.wh.toFixed(3) + ' of ' + state.limit.toFixed(3) + ' Wh used</p>' +
+      '<progress value="' + state.wh + '" max="' + state.limit + '"></progress>',
+  );
+
+  // The 10 most recent things the agent did, newest first
+  let feed = '';
+  for (let item of state.feed.slice(-10).reverse()) {
+    feed += '<p>' + item.time + ' ' + icons[item.type] + ' ' + item.text + '</p>';
   }
-  for (let budget of budgets) budget.button.class(budget === currentBudget() ? 'on' : '');
+  feedDiv.html(feed);
 }
 
-// Start over from 0 Wh with a budget
-function restart(budget) {
-  fetch('/restart', {
+async function restart(wh) {
+  await fetch('/restart', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ wh: budget.wh }),
+    body: JSON.stringify({ wh: wh }),
   });
-}
-
-function currentBudget() {
-  return budgets.find((budget) => abs(budget.wh - state.limit) < 0.001) || budgets[0];
-}
-
-// Each thing the agent did becomes a feed post: an icon, a title and the text
-function post(item) {
-  if (item.type === 'energy') return { icon: '🔋', title: 'Checked its energy', body: item.text };
-  if (item.type === 'power_off') return { icon: '⏻', title: 'Powered itself off', body: item.text };
-  return { icon: '📡', title: 'Update', body: item.text };
-}
-
-// Each post is a card. Updates and goodbyes are longer, so their cards are taller.
-function cardHeight(item) {
-  return item.type === 'update' || item.type === 'power_off' ? 84 : 58;
-}
-
-// When new posts arrive, the feed slides down to make room
-let slide = 0;
-let lastId = -1;
-
-function draw() {
-  // Bright while it's on, dark once it has stopped
-  const on = !state.stopped;
-  background(on ? 248 : 25);
-  const ink = on ? 20 : 120;
-  noStroke();
-
-  // The feed: newest post on top, sliding in from above
-  const newest = state.feed.slice().reverse();
-  // (no sliding for the posts already there when the page opens)
-  if (lastId >= 0) {
-    for (let item of newest) {
-      if (item.id > lastId) slide += cardHeight(item) + 10;
-    }
-  }
-  if (newest.length) lastId = newest[0].id;
-  slide = lerp(slide, 0, 0.12);
-
-  let y = 64 - slide;
-  for (let item of newest) {
-    const h = cardHeight(item);
-    if (y + h > 400) break;
-    const p = post(item);
-    // The card
-    fill(on ? 255 : 40);
-    stroke(on ? 225 : 55);
-    rect(24, y, width - 48, h, 12);
-    noStroke();
-    // Icon, title, time and text
-    textSize(20);
-    text(p.icon, 38, y + 30);
-    fill(ink);
-    textSize(13);
-    textStyle(BOLD);
-    text(p.title, 72, y + 22);
-    textStyle(NORMAL);
-    fill(on ? 140 : 100);
-    textAlign(RIGHT);
-    text(item.time, width - 38, y + 22);
-    textAlign(LEFT);
-    fill(ink);
-    text(p.body, 72, y + 28, width - 120, h - 32);
-    y += h + 10;
-  }
-
-  // Cover posts sliding in behind the status line
-  fill(on ? 248 : 25);
-  rect(0, 0, width, 58);
-  drawStatus(on, ink);
-
-  // The energy used, the meter and the budget
-  const budget = currentBudget();
-  const fraction = min(1, state.wh / state.limit);
-  fill(on ? 225 : 50);
-  rect(24, 460, width - 48, 14, 7);
-  fill(on ? color(232, 163, 23) : color(200, 60, 50));
-  rect(24, 460, (width - 48) * fraction, 14, 7);
-
-  fill(on ? 20 : 230);
-  textSize(28);
-  text(state.wh.toFixed(3) + ' Wh', 24, 448);
-
-  textSize(13);
-  fill(on ? 100 : 160);
-  const minutesOn = (state.wh / budget.watts) * 60;
-  text(`of ${state.limit.toFixed(2)} Wh: the ${budget.name.toLowerCase()} running for ${minutesOn.toFixed(2)} of ${minutes} minutes`, 24, 500);
-  if (!on) {
-    fill(230, 90, 80);
-    const why = state.stopped === 'agent' ? 'The agent saw its energy running low and powered itself off' : 'The battery ran out: the agent was cut off';
-    text(why, 24, 525);
-  }
-}
-
-// Status: a pulsing dot while it's on
-function drawStatus(on, ink) {
-  if (!connected) {
-    fill(200, 50, 40);
-    textSize(16);
-    text('Not connected: is meter.py running?', 24, 40);
-  } else if (on) {
-    fill(232, 163, 23, 130 + 125 * sin(frameCount * 0.1));
-    circle(32, 34, 14);
-    fill(ink);
-    textSize(16);
-    text('ALWAYS ON', 48, 40);
-  } else {
-    fill(200, 60, 50);
-    rect(25, 27, 14, 14);
-    textSize(16);
-    text('STOPPED', 48, 40);
-  }
 }
