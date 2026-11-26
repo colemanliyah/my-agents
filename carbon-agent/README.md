@@ -2,7 +2,9 @@
 
 An always-on agent that keeps giving short updates about the weather, air quality and sun where you are, shown as a feed in a p5.js sketch. It watches its own energy with a tool and decides for itself when to power off. If it doesn't decide in time, it's cut off when it has used its energy budget: the energy it takes to run an appliance for 5 minutes. You pick the appliance in the sketch: a 10 W LED lightbulb (0.83 Wh), a 20 W phone charger (1.67 Wh) or a 1500 W electric stove burner (125 Wh). The energy is measured with [CodeCarbon](https://codecarbon.io).
 
-![The sketch running: the feed grows and the energy fills up toward the budget](demo.gif)
+![The agent running: the feed grows and the energy fills up toward the budget](shortdemo.gif)
+
+[▶ Full-quality video (shortdemo.mov)](shortdemo.mov)
 
 The model is **qwen3 (8B)**, running locally with [Ollama](https://ollama.com). 
 
